@@ -64,6 +64,50 @@ class TestPlaces(unittest.TestCase):
                     foxtrace.parse(self.db)
             wrapped.close.assert_called_once()
 
+    def test_provenance(self):
+        foxtrace.analyze(self.profile, self.case, operator="LAB-OP",
+                         source_id="TEST-001", acquisition_ref="LOG-001")
+        manifest = json.loads((self.case / "manifest.json").read_text())
+        self.assertEqual(manifest["operator_provenance"], {
+            "operator": "LAB-OP", "source_id": "TEST-001", "acquisition_ref": "LOG-001"})
+        self.assertLessEqual(manifest["copy_started_utc"], manifest["copy_verified_utc"])
+        self.assertTrue(foxtrace.verify(self.case))
+
+    def test_incomplete_provenance(self):
+        with self.assertRaises(ValueError):
+            foxtrace.analyze(self.profile, self.case, operator="LAB-OP")
+        self.assertFalse(self.case.exists())
+
+    def test_copy_no_overwrite(self):
+        dest = self.root / "existing"
+        dest.write_bytes(b"preserve")
+        with self.assertRaises(FileExistsError):
+            foxtrace.copy_evidence(self.db, dest, foxtrace.describe(self.db))
+        self.assertEqual(dest.read_bytes(), b"preserve")
+
+    def test_copy_detects_wrong_hash(self):
+        info = foxtrace.describe(self.db)
+        info["sha256"] = "0" * 64
+        with self.assertRaises(ValueError):
+            foxtrace.copy_evidence(self.db, self.root / "copy", info)
+
+    def test_copy_detects_changed_size(self):
+        info = foxtrace.describe(self.db)
+        info["size"] += 1
+        with self.assertRaises(ValueError):
+            foxtrace.copy_evidence(self.db, self.root / "copy", info)
+        self.assertFalse((self.root / "copy").exists())
+
+    def test_source_change_leaves_incomplete(self):
+        original = foxtrace.inventory(self.profile)
+        changed = {**original, "places.sqlite": {**original["places.sqlite"], "mtime_ns": 0}}
+        with mock.patch.object(foxtrace, "inventory", side_effect=[original, changed]):
+            with self.assertRaises(ValueError):
+                foxtrace.analyze(self.profile, self.case)
+        self.assertTrue((self.case / "INCOMPLETE").exists())
+        with self.assertRaises(ValueError):
+            foxtrace.verify(self.case)
+
     def test_tampering(self):
         foxtrace.analyze(self.profile, self.case)
         (self.case / "timeline.jsonl").write_text("changed")

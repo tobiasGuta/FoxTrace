@@ -10,6 +10,7 @@ Use only explicitly authorized, consistently acquired Firefox profile copies. Do
    Example Windows PowerShell:
        & 'E:\FoxTrace\foxtrace.exe' analyze --profile 'D:\Acquired\profile' --output 'E:\cases\case-001' --authorized
        & 'E:\FoxTrace\foxtrace.exe' verify --case 'E:\cases\case-001'
+   Optional provenance flags: --operator LAB-OP --source-id TEST-001 --acquisition-ref LOG-001 (all three or none). Use externally recorded IDs; the manifest is not an authenticated custody log.
 4. Preserve the case directory, independently record/sign its manifest hash, and document each transfer. Do not reuse an existing case directory. Treat INCOMPLETE cases as failed.
 5. Eject removable media safely after closing all handles. Never publish real investigation records.
 

@@ -1,10 +1,14 @@
 # FoxTrace
 
-Firefox-only digital forensics research workbench. **v0.2.0 portable-build candidate — not qualified for operational evidence collection or court use.**
+Firefox-only digital forensics research workbench. **v0.3.0 research preview — not qualified for operational evidence collection or court use.**
 
 ## Current implementation
 
 Offline analysis of an explicitly selected, consistently acquired Firefox profile. Extracts individual Places history visits and bookmark creation records, keeps raw timestamps and row provenance, preserves selected database/WAL/SHM files and SHA-256 hashes, and writes a JSONL timeline plus manifest. SQLite opens only a disposable working copy. No network, telemetry, installation on the evidence system, privilege escalation, credential extraction, automatic profile discovery or background collection.
+
+## Downloads
+
+See [GitHub Releases](https://github.com/tobiasGuta/FoxTrace/releases) for versioned Windows and Linux x86-64 research previews, when published. Extract the full archive and verify its SHA-256 against a trusted reference. Releases are unsigned research builds; physical media and operational forensic use remain unqualified. GitHub Actions builds on both OSes, runs tests and uploads artifacts; a separate gated publishing job publishes only after both builds pass.
 
 ## Run
 
@@ -15,6 +19,12 @@ Requires Python 3.11+ on the analysis workstation, or a separately built portabl
     python3 -m unittest discover -s tests -v
 
 Output must be a new directory under an existing parent outside the evidence profile. Never point output at the investigated disk. Failed cases retain an INCOMPLETE marker; do not use them as complete reports. The operator must ensure acquisition consistency and authorization. No live copying of a running browser is qualified.
+
+## Phase 03: evidence copy and provenance (initial stage)
+
+Optionally provide all three operator-entered identifiers: --operator LAB-OP --source-id TEST-001 --acquisition-ref LOG-001. Use pseudonymous identifiers where possible. The manifest records copy start/verified UTC times and these references; they do not prove identity, original acquisition time, or authenticity. Keep an independent signed custody record. Omitting all three fields is supported for lab compatibility.
+
+Copying is exclusive and bounded to the inventoried size, checks hashes of copied bytes and destination, flushes and fsyncs each evidence file, and compares source inventories. This does not make acquisition atomic, guarantee persistence after power loss, or defend against a hostile live host. Only already acquired quiescent profiles are supported.
 
 ## Portable USB deployment (Phase 02)
 

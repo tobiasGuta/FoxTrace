@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: 'Publish the approved v0.3.0 research preview (main only)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -33,3 +38,59 @@ jobs:
             dist/foxtrace-*.sha256
           if-no-files-found: error
           retention-days: 14
+
+  publish-preview:
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && contains(github.event.head_commit.message, '[release v0.3.0]')) ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish_preview))
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    concurrency:
+      group: foxtrace-release-v0.3.0
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: foxtrace-candidate-*
+          path: release-assets
+          merge-multiple: true
+      - name: Validate exact release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          python - <<'PY'
+          import pathlib, hashlib
+          files = {p.name for p in pathlib.Path('.').iterdir() if p.is_file()}
+          archives = [p for p in files if p.endswith(('.zip', '.tar.gz'))]
+          assert len(files) == 4 and len(archives) == 2, files
+          assert any(p.startswith('foxtrace-0.3.0-linux-') and p.endswith('.tar.gz') for p in archives), files
+          assert any(p.startswith('foxtrace-0.3.0-windows-') and p.endswith('.zip') for p in archives), files
+          for name in archives:
+              checksum = pathlib.Path(name + '.sha256').read_text().split()
+              assert len(checksum) == 2 and checksum[1] == name
+              assert hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest() == checksum[0]
+          PY
+      - name: Publish research preview without overwriting prior releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=v0.3.0
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace it."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing to reuse it."
+            exit 1
+          fi
+          gh release create "$tag" release-assets/* --target "$GITHUB_SHA" --title "FoxTrace v0.3.0 — Research Preview" --draft --prerelease --notes "Portable Linux and Windows builds with synthetic regression and relocation smoke tests. Adds evidence-copy safeguards and optional operator/source/acquisition reference metadata. Unsigned research preview: not qualified for live acquisition, court use, or physical USB operation. Extract the full bundle and verify the SHA-256 checksums. Source commit: $GITHUB_SHA. Build run: https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID."
+          test "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+          gh release edit "$tag" --draft=false --prerelease
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"

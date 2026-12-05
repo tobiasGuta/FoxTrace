@@ -3,6 +3,7 @@ from contextlib import closing
 import hashlib
 import json
 import os
+import runpy
 from pathlib import Path
 import shutil
 import sqlite3
@@ -11,6 +12,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = runpy.run_path(str(ROOT / "foxtrace.py"))["VERSION"]
 
 
 def hash_file(path):
@@ -60,19 +62,22 @@ def smoke(bundle):
                 raise RuntimeError(f"Unexpected exit {result.returncode}: {result.stdout} {result.stderr}")
             return result.stdout
 
-        if run("--version").strip() != "0.2.0":
+        if run("--version").strip() != VERSION:
             raise RuntimeError("Incorrect packaged version")
         run("--help")
         args = ("analyze", "--profile", profile, "--output", case)
         run(*args, ok=False)
         if case.exists():
             raise RuntimeError("Unauthorized invocation created output")
-        run(*args, "--authorized")
+        run(*args, "--authorized", "--operator", "LAB-OP", "--source-id", "TEST-001",
+            "--acquisition-ref", "LOG-001")
         run("verify", "--case", case)
         manifest = json.loads((case / "manifest.json").read_text())
         records = [json.loads(line) for line in (case / "timeline.jsonl").read_text().splitlines()]
         if manifest["case_id"] != "case-001" or [r["kind"] for r in records] != ["visit", "bookmark_created"]:
             raise RuntimeError("Incorrect synthetic result")
+        if manifest["operator_provenance"]["source_id"] != "TEST-001":
+            raise RuntimeError("Missing operator provenance")
         if manifest["source_files"]["places.sqlite"]["sha256"] != before["places.sqlite"]:
             raise RuntimeError("Incorrect source digest")
         if list(case.glob("work-*")) or (case / "INCOMPLETE").exists():
@@ -101,7 +106,7 @@ def main():
     platform = "windows" if os.name == "nt" else "linux"
     import platform as platform_module
     arch = platform_module.machine().lower()
-    archive = shutil.make_archive(str(ROOT / "dist" / f"foxtrace-0.2.0-{platform}-{arch}"),
+    archive = shutil.make_archive(str(ROOT / "dist" / f"foxtrace-{VERSION}-{platform}-{arch}"),
                                   "zip" if os.name == "nt" else "gztar",
                                   root_dir=bundle.parent, base_dir=bundle.name)
     archive = Path(archive)

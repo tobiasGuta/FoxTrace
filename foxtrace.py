@@ -13,7 +13,7 @@ import stat
 import sys
 import tempfile
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 NAMES = ("places.sqlite", "places.sqlite-wal", "places.sqlite-shm")
 MAX_BYTES = 512 * 1024 * 1024
 MAX_EVENTS = 250_000
@@ -115,7 +115,48 @@ def parse(database):
         return schema_version, events
 
 
-def analyze(profile, output):
+def copy_evidence(source, destination, expected):
+    """Bounded, exclusive copy from an already acquired, quiescent source."""
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(source, flags), "rb") as src:
+        initial = os.fstat(src.fileno())
+        if not stat.S_ISREG(initial.st_mode) or initial.st_size != expected["size"]:
+            raise ValueError("Source type or size changed: " + source.name)
+        if initial.st_mtime_ns != expected["mtime_ns"]:
+            raise ValueError("Source timestamp changed: " + source.name)
+        remaining = expected["size"]
+        h = hashlib.sha256()
+        with destination.open("xb") as dst:
+            while remaining:
+                block = src.read(min(remaining, 1024 * 1024))
+                if not block:
+                    raise ValueError("Source truncated: " + source.name)
+                dst.write(block)
+                h.update(block)
+                remaining -= len(block)
+            if src.read(1):
+                raise ValueError("Source grew: " + source.name)
+            dst.flush()
+            os.fsync(dst.fileno())
+        final = os.fstat(src.fileno())
+        if (initial.st_size, initial.st_mtime_ns) != (final.st_size, final.st_mtime_ns):
+            raise ValueError("Source changed during copying: " + source.name)
+    if h.hexdigest() != expected["sha256"] or digest(destination) != expected["sha256"]:
+        raise ValueError("Copy hash mismatch: " + source.name)
+
+
+def operator_provenance(operator=None, source_id=None, acquisition_ref=None):
+    fields = {"operator": operator, "source_id": source_id, "acquisition_ref": acquisition_ref}
+    if all(v is None for v in fields.values()):
+        return None
+    if any(not isinstance(v, str) or not v.strip() or len(v) > 256 or
+           any(ord(c) < 32 or ord(c) == 127 for c in v) for v in fields.values()):
+        raise ValueError("Provide all three provenance fields, each 1-256 printable characters")
+    return {k: v.strip() for k, v in fields.items()}
+
+
+def analyze(profile, output, *, operator=None, source_id=None, acquisition_ref=None):
+    provenance = operator_provenance(operator, source_id, acquisition_ref)
     started = dt.datetime.now(dt.timezone.utc).isoformat()
     profile = Path(profile).resolve(strict=True)
     output = Path(output).resolve()
@@ -127,12 +168,12 @@ def analyze(profile, output):
     marker.touch(exist_ok=False)
     evidence = output / "evidence"
     evidence.mkdir(mode=0o700)
+    copy_started = dt.datetime.now(dt.timezone.utc).isoformat()
     for name, info in before.items():
-        shutil.copyfile(profile / name, evidence / name)
-        if digest(evidence / name) != info["sha256"]:
-            raise ValueError("Copy hash mismatch: " + name)
+        copy_evidence(profile / name, evidence / name, info)
     if inventory(profile) != before:
         raise ValueError("Source changed during reading; use a consistent acquired snapshot")
+    copy_completed = dt.datetime.now(dt.timezone.utc).isoformat()
     # SQLite is never opened against the preserved source or evidence copy.
     # Rebuild transient SHM on the disposable working copy, when needed.
     with tempfile.TemporaryDirectory(prefix="work-", dir=output) as temp:
@@ -150,6 +191,10 @@ def analyze(profile, output):
         "case_id": output.name,
         "analysis_started_utc": started,
         "acquisition_mode": "previously acquired profile (operator assertion)",
+        "operator_provenance": provenance,
+        "copy_started_utc": copy_started,
+        "copy_verified_utc": copy_completed,
+        "copy_method": "exclusive bounded byte copy; source and destination SHA-256 checked",
         "source_files": before,
         "report_sha256": digest(report),
         "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -196,12 +241,16 @@ def main(argv=None):
     run.add_argument("--output", required=True, help="New case directory on investigator storage")
     run.add_argument("--authorized", action="store_true", required=True,
                      help="Confirm authorization and consistent evidence acquisition")
+    run.add_argument("--operator", help="Operator identifier (all three provenance fields or none)")
+    run.add_argument("--source-id", help="External evidence identifier")
+    run.add_argument("--acquisition-ref", help="Reference to external acquisition/custody record")
     check = sub.add_parser("verify", help="Check saved evidence and report hashes")
     check.add_argument("--case", required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "analyze":
-            print("Completed:", analyze(args.profile, args.output), "events")
+            print("Completed:", analyze(args.profile, args.output, operator=args.operator,
+                                        source_id=args.source_id, acquisition_ref=args.acquisition_ref), "events")
         else:
             verify(args.case)
             print("Evidence and report hashes match the manifest (not authenticated).")
