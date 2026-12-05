@@ -1,0 +1,82 @@
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+import foxtrace
+
+
+class TestPlaces(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.profile = self.root / "profile"
+        self.profile.mkdir()
+        self.db = self.profile / "places.sqlite"
+        self.case = self.root / "case"
+        with sqlite3.connect(self.db) as c:
+            c.executescript("""
+                CREATE TABLE moz_places(id INTEGER PRIMARY KEY,url TEXT,title TEXT);
+                CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY,place_id INTEGER,
+                    visit_date INTEGER,visit_type INTEGER,from_visit INTEGER);
+                CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY,fk INTEGER,
+                    dateAdded INTEGER,title TEXT,type INTEGER);
+                INSERT INTO moz_places VALUES(1,'https://example.test/','Example');
+                INSERT INTO moz_historyvisits VALUES(2,1,1000000,1,0);
+                INSERT INTO moz_bookmarks VALUES(3,1,2000000,'Example',1);
+            """)
+
+    def test_analysis_and_integrity(self):
+        initial = foxtrace.digest(self.db)
+        self.assertEqual(foxtrace.analyze(self.profile, self.case), 2)
+        records = [json.loads(x) for x in (self.case / "timeline.jsonl").read_text().splitlines()]
+        self.assertEqual(records[0]["timestamp_utc"], "1970-01-01T00:00:01Z")
+        self.assertEqual(records[0]["source"]["row_id"], 2)
+        self.assertEqual(records[1]["kind"], "bookmark_created")
+        self.assertEqual(initial, foxtrace.digest(self.db))
+        self.assertTrue(foxtrace.verify(self.case))
+
+    def test_tampering(self):
+        foxtrace.analyze(self.profile, self.case)
+        (self.case / "timeline.jsonl").write_text("changed")
+        with self.assertRaises(ValueError):
+            foxtrace.verify(self.case)
+
+    def test_no_overwrite(self):
+        self.case.mkdir()
+        with self.assertRaises(FileExistsError):
+            foxtrace.analyze(self.profile, self.case)
+
+    def test_output_inside_source(self):
+        with self.assertRaises(ValueError):
+            foxtrace.analyze(self.profile, self.profile / "case")
+
+    def test_unsupported_schema(self):
+        with sqlite3.connect(self.db) as c:
+            c.execute("DROP TABLE moz_bookmarks")
+        with self.assertRaises(ValueError):
+            foxtrace.analyze(self.profile, self.case)
+        self.assertTrue((self.case / "INCOMPLETE").exists())
+
+    def test_wal_committed_view(self):
+        # Freeze a synthetic fixture while the writer is idle.
+        import shutil
+        c = sqlite3.connect(self.db)
+        self.addCleanup(c.close)
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA wal_autocheckpoint=0")
+        c.execute("INSERT INTO moz_historyvisits VALUES(4,1,3000000,1,2)")
+        c.commit()
+        snapshot = self.root / "snapshot"
+        snapshot.mkdir()
+        for name in foxtrace.NAMES:
+            p = self.profile / name
+            if p.exists():
+                shutil.copyfile(p, snapshot / name)
+        self.assertEqual(foxtrace.analyze(snapshot, self.case), 3)
+        self.assertTrue(foxtrace.verify(self.case))
+
+
+if __name__ == "__main__":
+    unittest.main()
