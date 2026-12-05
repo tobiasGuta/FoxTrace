@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 VERSION = runpy.run_path(str(ROOT / "foxtrace.py"))["VERSION"]
 
 
@@ -88,6 +89,17 @@ def smoke(bundle):
             raise RuntimeError("Unexpected source, tool or working-directory changes")
         (case / "timeline.jsonl").write_text("tampered", encoding="utf-8")
         run("verify", "--case", case, ok=False)
+        staged = cases / "case-002"
+        fixture = root / "synthetic fixture"
+        run("fixture", "--output", fixture)
+        run("preflight", "--profile", fixture, "--output", staged)
+        run("preserve", "--profile", fixture, "--output", staged, "--authorized",
+            "--operator", "LAB", "--source-id", "S1", "--acquisition-ref", "A1")
+        if json.loads(run("inspect", "--case", staged))["state"] != "preserved":
+            raise RuntimeError("Incorrect preservation state")
+        run("examine", "--case", staged, "--authorized")
+        if json.loads(run("verify", "--case", staged))["event_count"] != 2:
+            raise RuntimeError("Incorrect staged examination")
         print("PASS: relocated bundle, authorization, output isolation, extraction, integrity, no-overwrite and tamper detection")
 
 

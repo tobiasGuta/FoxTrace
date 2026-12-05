@@ -1,6 +1,6 @@
 # FoxTrace
 
-Firefox-only digital forensics research workbench. **v0.3.0 research preview — not qualified for operational evidence collection or court use.**
+Firefox-only digital forensics research workbench. **v0.4.0 research preview — not qualified for operational evidence collection or court use.**
 
 ## Current implementation
 
@@ -19,6 +19,19 @@ Requires Python 3.11+ on the analysis workstation, or a separately built portabl
     python3 -m unittest discover -s tests -v
 
 Output must be a new directory under an existing parent outside the evidence profile. Never point output at the investigated disk. Failed cases retain an INCOMPLETE marker; do not use them as complete reports. The operator must ensure acquisition consistency and authorization. No live copying of a running browser is qualified.
+
+## Staged case workflow (Phase 03B)
+
+Use the executable instead of Python if desired. Run only on a trusted workstation with already acquired, quiescent evidence. For a completely synthetic exercise, create a new fixture and case under an existing lab directory:
+
+    python3 foxtrace.py fixture --output lab-fixture
+    python3 foxtrace.py preflight --profile lab-fixture --output case-lab
+    python3 foxtrace.py preserve --profile lab-fixture --output case-lab --authorized --operator LAB --source-id S1 --acquisition-ref A1
+    python3 foxtrace.py inspect --case case-lab
+    python3 foxtrace.py examine --case case-lab --authorized
+    python3 foxtrace.py verify --case case-lab
+
+The legacy analyze command remains supported. Staged cases use acquisition.json, evidence/, custody/0001.json, and after examination analysis/ and custody/0002.json. Record the printed custody head independently after each step. The two event files are hash-linked, not signed, and cannot authenticate the operator, detect a complete rewrite without a trusted external anchor, or prove actual transfers. No concurrent writers or automatic repair; incomplete cases must be retained for review. Preflight estimates storage and validates source structure; it does not reserve space or certify write permissions. The fixture is a minimal synthetic schema, not a real Firefox-generated profile. Do not use live profiles. Release publication is version-aware: approved main commits with [release preview] trigger the gated job; manual dispatch is also supported.
 
 ## Phase 03: evidence copy and provenance (initial stage)
 

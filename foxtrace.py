@@ -12,8 +12,9 @@ import sqlite3
 import stat
 import sys
 import tempfile
+import casework
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 NAMES = ("places.sqlite", "places.sqlite-wal", "places.sqlite-shm")
 MAX_BYTES = 512 * 1024 * 1024
 MAX_EVENTS = 250_000
@@ -246,14 +247,20 @@ def main(argv=None):
     run.add_argument("--acquisition-ref", help="Reference to external acquisition/custody record")
     check = sub.add_parser("verify", help="Check saved evidence and report hashes")
     check.add_argument("--case", required=True)
+    casework.add_commands(sub)
     args = parser.parse_args(argv)
     try:
         if args.command == "analyze":
             print("Completed:", analyze(args.profile, args.output, operator=args.operator,
                                         source_id=args.source_id, acquisition_ref=args.acquisition_ref), "events")
-        else:
+        elif args.command == "verify":
+            if (Path(args.case) / "acquisition.json").exists():
+                print(json.dumps(casework.inspect_case(sys.modules[__name__], args.case), sort_keys=True))
+                return 0
             verify(args.case)
             print("Evidence and report hashes match the manifest (not authenticated).")
+        else:
+            casework.dispatch(sys.modules[__name__], args)
     except (OSError, ValueError, sqlite3.Error, KeyError, TypeError) as exc:
         print("FoxTrace error:", str(exc), file=sys.stderr)
         return 1
