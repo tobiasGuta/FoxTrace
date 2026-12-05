@@ -27,6 +27,15 @@ class TestPackage(unittest.TestCase):
         return e.collect(self.source,self.package,operator="LAB",source_id="S1",
                          acquisition_ref="A1",collector_version=collector.VERSION)
 
+    def test_platform_stat_comparison(self):
+        from types import SimpleNamespace
+        a = SimpleNamespace(st_dev=1,st_ino=2,st_size=5,st_mtime_ns=10,st_ctime_ns=20)
+        b = SimpleNamespace(st_dev=0,st_ino=0,st_size=5,st_mtime_ns=9,st_ctime_ns=20)
+        self.assertTrue(e.same_open(a,b,windows=True))
+        self.assertFalse(e.same_open(a,b,windows=False))
+        b.st_size=6
+        self.assertFalse(e.same_open(a,b,windows=True))
+
     def test_roundtrip(self):
         result = self.collect()
         self.assertTrue(result["verified"])

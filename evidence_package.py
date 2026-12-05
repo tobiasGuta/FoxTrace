@@ -46,6 +46,14 @@ def signature(s):
     return (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
 
 
+def same_open(path_stat, handle_stat, *, windows=os.name == "nt"):
+    # Windows stat and fstat may report different file identifiers and
+    # timestamp precision. Compare each API against itself across the read;
+    # do not claim cross-API identity verification on Windows.
+    return (path_stat.st_size == handle_stat.st_size if windows
+            else signature(path_stat) == signature(handle_stat))
+
+
 def read_file(path, limit, destination=None, retain=False):
     """Read bounded bytes, compare identity/stat and optionally copy exclusively."""
     before = ordinary(path)
@@ -57,7 +65,7 @@ def read_file(path, limit, destination=None, retain=False):
     count = 0
     with os.fdopen(os.open(path, flags), "rb") as src:
         initial = os.fstat(src.fileno())
-        if not stat.S_ISREG(initial.st_mode) or signature(initial) != signature(before):
+        if not stat.S_ISREG(initial.st_mode) or not same_open(before, initial):
             raise ValueError("Source changed before read")
         def consume(out):
             nonlocal count
@@ -82,7 +90,7 @@ def read_file(path, limit, destination=None, retain=False):
                 os.fsync(out.fileno())
         final = os.fstat(src.fileno())
     after = ordinary(path)
-    if signature(before) != signature(final) or signature(final) != signature(after) or count != before.st_size:
+    if signature(initial) != signature(final) or signature(before) != signature(after) or not same_open(after, final) or count != before.st_size:
         raise ValueError("Source changed during read")
     return {"size": count, "sha256": digest.hexdigest(), "mtime_ns": before.st_mtime_ns}, b"".join(chunks)
 

@@ -50,3 +50,5 @@ there is no automatic cross-package custody linkage yet. Preserve external custo
 records and original package independently. The collector only has pack and verify
 commands. Onedir bundles need the full extracted executable and _internal directory.
 No physical USB, no-Python host, live acquisition or court-use qualification claimed.
+
+Windows metadata comparisons use separate before/after path and handle checks, with cross-API size comparison instead of cross-API file identity equality. This is not a race-proof file identity check; byte hashes remain mandatory.
