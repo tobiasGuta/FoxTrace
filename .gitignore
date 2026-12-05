@@ -26,3 +26,6 @@ extensions.json
 cache-fixture*/
 cache-report*.json
 *.cache
+
+pages-fixture*/
+pages-report*.json

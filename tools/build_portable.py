@@ -142,6 +142,16 @@ def smoke(bundle):
             if result["cache_version"] != version or not result["metadata_checksum_verified"] or result["data_size"] != 14:
                 raise RuntimeError("Incorrect cache metadata")
             run("cache-verify", *args, "--authorized")
+        page_fixture = root / "page fixture"
+        truth = json.loads(run("pages-fixture", "--output", page_fixture))
+        page_report = cases / "pages-report.json"
+        args = ("--file", page_fixture / "training.sqlite", "--output", page_report)
+        run("pages-examine", *args, ok=False)
+        run("pages-examine", *args, "--authorized")
+        header = json.loads(page_report.read_text())["header"]
+        if (header["page_count"], header["freelist_page_count"], header["page_size"]) != (truth["page_count"], truth["freelist_count"], truth["page_size"]):
+            raise RuntimeError("Physical layout disagrees with SQLite ground truth")
+        run("pages-verify", *args, "--authorized")
         print("PASS: relocated bundle, authorization, output isolation, extraction, integrity, no-overwrite and tamper detection")
 
 

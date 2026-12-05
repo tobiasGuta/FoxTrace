@@ -23,3 +23,5 @@ Session research: use session-examine only with a specifically selected previous
 Download and add-on research: analyze only verified staged Places cases and explicitly selected previously acquired extensions.json on a trusted workstation. Reports are separate from custody journals. The download examiner creates temporary working copies beside the staged case on investigator-controlled storage; do not run it directly on an examined system. Never use real evidence in public reports.
 
 Cache2 research: explicitly select a previously acquired unencrypted v3/v4 entry, run cache-examine with --authorized and a separate report path, then cache-verify. Do not execute on an examined host. Raw cache bodies and headers may be sensitive; preserve separately. Metadata checksum verification is not body validation or authentication.
+
+SQLite page research: pages-examine accepts an explicitly selected standalone acquired main file without sidecars, with a separate report path and --authorized. Do not remove sidecars to force acceptance. No row recovery, raw payload output or full B-tree validation. Use synthetic fixtures and retain evidence independently.
