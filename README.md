@@ -1,6 +1,6 @@
 # FoxTrace
 
-Firefox-only digital forensics research workbench. **v0.1.0 prototype — not qualified for operational evidence collection or court use.**
+Firefox-only digital forensics research workbench. **v0.2.0 portable-build candidate — not qualified for operational evidence collection or court use.**
 
 ## Current implementation
 
@@ -16,13 +16,31 @@ Requires Python 3.11+ on the analysis workstation, or a separately built portabl
 
 Output must be a new directory under an existing parent outside the evidence profile. Never point output at the investigated disk. Failed cases retain an INCOMPLETE marker; do not use them as complete reports. The operator must ensure acquisition consistency and authorization. No live copying of a running browser is qualified.
 
-## Portable USB deployment
+## Portable USB deployment (Phase 02)
 
-Build on a trusted system, not the investigated computer. For a preliminary portable bundle, install a reviewed and pinned PyInstaller version in an isolated build environment, then run:
+Build on a trusted system, not the investigated computer. No physical USB drive is required for development. Use an isolated virtual environment with Python 3.13 and install the build dependency:
 
-    python -m PyInstaller --clean --onedir --name foxtrace foxtrace.py
+    python -m pip install -r requirements-build.txt
+    python -m unittest discover -s tests -v
+    python tools/build_portable.py
 
-Copy the entire dist/foxtrace directory to investigator-controlled media. Use the executable inside that directory (foxtrace.exe on Windows). Build separately on each target OS/architecture; Linux builds depend on compatible system libraries. No one-file extraction mode, autorun or installation. Packaging is a documented candidate, not a verified release. Use a separate encrypted evidence drive where feasible. Output location is operator-selected, not automatically verified as removable or encrypted.
+The build script creates a platform-specific onedir bundle, tests it after relocation with a synthetic profile and separate output directory, records SHA-256 file checksums, and archives the bundle under dist/. Build on each target OS/architecture. GitHub Actions is configured to build and test Linux x86-64 and Windows x86-64 candidates; see the Actions tab for actual results.
+
+Extract the entire archive into a directory named FoxTrace on investigator-controlled media. Keep the executable and its _internal directory together. Use a Linux filesystem supporting symbolic links and execution permissions for Linux (e.g. ext4); FAT/exFAT and noexec mounts are not qualified for Linux bundles. Linux builds depend on compatible system libraries. Windows ZIP bundles must be extracted, not executed from the archive. No installation, one-file extraction, autorun or privilege escalation.
+
+Suggested layout (a regular folder can simulate USB media):
+
+    InvestigatorMedia/
+      FoxTrace/
+        foxtrace or foxtrace.exe
+        _internal/
+        SHA256SUMS
+        FIELD-USE.md
+      cases/
+
+Create cases/ explicitly on investigator-controlled storage. Supply the absolute path to a new case directory with --output. FoxTrace does not automatically detect removable media or encryption. Case manifests record the case directory name, analysis start and completion UTC timestamps, and the operator's assertion of prior acquisition; these are not independently verified acquisition times or a complete chain of custody. Maintain a separate signed custody log. Checksums are not signatures; obtain the archive and reference hashes through a trusted channel.
+
+See [field-use instructions](docs/FIELD-USE.md). Physical media, real profiles, signing and live acquisition remain unqualified.
 
 Recommended field workflow: obtain authorization; document system state; acquire a consistent snapshot using qualified tools and appropriate write protection; hash and retain it; analyze the acquired profile on a trusted workstation; record the tool version and case hashes. A USB executable on an active examined host can cause OS logs, access-time changes, and other side effects, and the host may be compromised. FoxTrace does not promise zero writes or trustworthy live execution. Do not bypass system restrictions. No automatic collection from other users.
 

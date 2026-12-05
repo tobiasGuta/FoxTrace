@@ -1,8 +1,10 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest import mock
 import foxtrace
 
 
@@ -15,7 +17,7 @@ class TestPlaces(unittest.TestCase):
         self.profile.mkdir()
         self.db = self.profile / "places.sqlite"
         self.case = self.root / "case"
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.executescript("""
                 CREATE TABLE moz_places(id INTEGER PRIMARY KEY,url TEXT,title TEXT);
                 CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY,place_id INTEGER,
@@ -37,6 +39,31 @@ class TestPlaces(unittest.TestCase):
         self.assertEqual(initial, foxtrace.digest(self.db))
         self.assertTrue(foxtrace.verify(self.case))
 
+    def test_case_metadata(self):
+        foxtrace.analyze(self.profile, self.case)
+        manifest = json.loads((self.case / "manifest.json").read_text())
+        self.assertEqual(manifest["case_id"], self.case.name)
+        self.assertEqual(manifest["version"], foxtrace.VERSION)
+        self.assertLessEqual(manifest["analysis_started_utc"], manifest["created_utc"])
+        self.assertIn("operator assertion", manifest["acquisition_mode"])
+
+    def test_parser_closes_on_success(self):
+        with closing(sqlite3.connect(self.db)) as connection:
+            wrapped = mock.Mock(wraps=connection)
+            with mock.patch.object(foxtrace.sqlite3, "connect", return_value=wrapped):
+                foxtrace.parse(self.db)
+            wrapped.close.assert_called_once()
+
+    def test_parser_closes_on_failure(self):
+        with closing(sqlite3.connect(self.db)) as c, c:
+            c.execute("DROP TABLE moz_bookmarks")
+        with closing(sqlite3.connect(self.db)) as connection:
+            wrapped = mock.Mock(wraps=connection)
+            with mock.patch.object(foxtrace.sqlite3, "connect", return_value=wrapped):
+                with self.assertRaises(ValueError):
+                    foxtrace.parse(self.db)
+            wrapped.close.assert_called_once()
+
     def test_tampering(self):
         foxtrace.analyze(self.profile, self.case)
         (self.case / "timeline.jsonl").write_text("changed")
@@ -53,7 +80,7 @@ class TestPlaces(unittest.TestCase):
             foxtrace.analyze(self.profile, self.profile / "case")
 
     def test_unsupported_schema(self):
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("DROP TABLE moz_bookmarks")
         with self.assertRaises(ValueError):
             foxtrace.analyze(self.profile, self.case)

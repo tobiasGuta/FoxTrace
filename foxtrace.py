@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """FoxTrace: offline Firefox Places evidence analysis."""
 import argparse
+from contextlib import closing
 import datetime as dt
 import hashlib
 import json
@@ -12,7 +13,7 @@ import stat
 import sys
 import tempfile
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 NAMES = ("places.sqlite", "places.sqlite-wal", "places.sqlite-shm")
 MAX_BYTES = 512 * 1024 * 1024
 MAX_EVENTS = 250_000
@@ -70,7 +71,7 @@ def write_json(path, obj):
 
 def parse(database):
     uri = database.resolve().as_uri() + "?mode=ro"
-    with sqlite3.connect(uri, uri=True) as conn:
+    with closing(sqlite3.connect(uri, uri=True)) as conn:
         conn.execute("PRAGMA query_only=ON")
         conn.execute("PRAGMA trusted_schema=OFF")
         conn.execute("PRAGMA temp_store=MEMORY")
@@ -115,6 +116,7 @@ def parse(database):
 
 
 def analyze(profile, output):
+    started = dt.datetime.now(dt.timezone.utc).isoformat()
     profile = Path(profile).resolve(strict=True)
     output = Path(output).resolve()
     if not profile.is_dir() or output == profile or profile in output.parents:
@@ -145,6 +147,9 @@ def analyze(profile, output):
             f.write(json.dumps(event, ensure_ascii=True, sort_keys=True) + "\n")
     manifest = {
         "version": VERSION, "schema_version": schema, "event_count": len(events),
+        "case_id": output.name,
+        "analysis_started_utc": started,
+        "acquisition_mode": "previously acquired profile (operator assertion)",
         "source_files": before,
         "report_sha256": digest(report),
         "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(),

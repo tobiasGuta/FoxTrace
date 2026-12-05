@@ -1,0 +1,18 @@
+# FoxTrace field-use candidate — not operationally qualified
+
+Use only explicitly authorized, consistently acquired Firefox profile copies. Do not launch Firefox on the evidence disk or use FoxTrace to acquire a running profile. Use appropriate qualified imaging/snapshot tools and write protection first; document source identifiers, authorization, operator, acquisition time, acquisition method and transfers in an independent custody record.
+
+1. On a trusted analysis system, verify the bundle against separately trusted reference hashes. Extract the entire platform-specific bundle. Do not separate its executable from _internal.
+2. Create a cases directory on investigator-controlled, preferably encrypted storage. A regular folder works for laboratory simulation. Use separate tool and evidence media where feasible.
+3. Run the executable with explicit paths. Example Linux:
+       /media/investigator/FoxTrace/foxtrace analyze --profile /mnt/acquired/profile --output /media/investigator/cases/case-001 --authorized
+       /media/investigator/FoxTrace/foxtrace verify --case /media/investigator/cases/case-001
+   Example Windows PowerShell:
+       & 'E:\FoxTrace\foxtrace.exe' analyze --profile 'D:\Acquired\profile' --output 'E:\cases\case-001' --authorized
+       & 'E:\FoxTrace\foxtrace.exe' verify --case 'E:\cases\case-001'
+4. Preserve the case directory, independently record/sign its manifest hash, and document each transfer. Do not reuse an existing case directory. Treat INCOMPLETE cases as failed.
+5. Eject removable media safely after closing all handles. Never publish real investigation records.
+
+No Python installation is intended on the examined host. Linux requires compatible system libraries and a filesystem preserving executable bits and symbolic links; noexec mounts and exFAT are not qualified. Windows policy may prevent execution; do not bypass it. Host compromise, OS logs, access timestamps and filesystem effects are outside the tool's integrity guarantees. This is not a zero-write live acquisition tool.
+
+Physical USB qualification checklist: dedicated lab VM/host, known synthetic profile, pre/post source hashes, relocated bundle, no installed Python required for execution, explicit output on test media, clean restart, safe removal, repeat on each supported OS and filesystem. Record OS/build, media/filesystem, tool hash, commands, results and observed side effects. No real evidence until independently qualified.

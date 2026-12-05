@@ -1,0 +1,3 @@
+# Build-only dependency; runtime requires no pip installation.
+# Transitive dependencies are not yet hash-locked.
+pyinstaller==6.22.3
