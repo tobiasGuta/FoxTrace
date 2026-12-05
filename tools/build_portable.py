@@ -152,6 +152,16 @@ def smoke(bundle):
         if (header["page_count"], header["freelist_page_count"], header["page_size"]) != (truth["page_count"], truth["freelist_count"], truth["page_size"]):
             raise RuntimeError("Physical layout disagrees with SQLite ground truth")
         run("pages-verify", *args, "--authorized")
+        wal_fixture = root / "wal fixture"
+        truth = json.loads(run("wal-fixture", "--output", wal_fixture))
+        wal_report = cases / "wal-report.json"
+        args = ("--file", wal_fixture / "training.sqlite-wal", "--output", wal_report)
+        run("wal-examine", *args, ok=False)
+        run("wal-examine", *args, "--authorized")
+        value = json.loads(wal_report.read_text())
+        if value["transaction_count"] != truth["committed_transactions"] or value["stop_reason"] != "end_of_file":
+            raise RuntimeError("WAL structure disagrees with SQLite ground truth")
+        run("wal-verify", *args, "--authorized")
         print("PASS: relocated bundle, authorization, output isolation, extraction, integrity, no-overwrite and tamper detection")
 
 

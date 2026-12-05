@@ -25,3 +25,5 @@ Download and add-on research: analyze only verified staged Places cases and expl
 Cache2 research: explicitly select a previously acquired unencrypted v3/v4 entry, run cache-examine with --authorized and a separate report path, then cache-verify. Do not execute on an examined host. Raw cache bodies and headers may be sensitive; preserve separately. Metadata checksum verification is not body validation or authentication.
 
 SQLite page research: pages-examine accepts an explicitly selected standalone acquired main file without sidecars, with a separate report path and --authorized. Do not remove sidecars to force acceptance. No row recovery, raw payload output or full B-tree validation. Use synthetic fixtures and retain evidence independently.
+
+WAL research: use wal-examine only on explicitly selected acquired WAL files on a trusted workstation. Preserve the main database and all sidecars independently. This tool examines WAL structural metadata only and does not verify database pairing, replay frames or recover row contents. A stopped valid prefix is not proof of corruption.

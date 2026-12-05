@@ -17,8 +17,9 @@ import sessionwork
 import addonwork
 import cachework
 import pagework
+import walwork
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 NAMES = ("places.sqlite", "places.sqlite-wal", "places.sqlite-shm")
 MAX_BYTES = 512 * 1024 * 1024
 MAX_EVENTS = 250_000
@@ -256,6 +257,7 @@ def main(argv=None):
     addonwork.add_commands(sub)
     cachework.add_commands(sub)
     pagework.add_commands(sub)
+    walwork.add_commands(sub)
     args = parser.parse_args(argv)
     try:
         if args.command == "analyze":
@@ -275,6 +277,8 @@ def main(argv=None):
             cachework.dispatch(args)
         elif args.command.startswith('pages-'):
             pagework.dispatch(args)
+        elif args.command.startswith('wal-'):
+            walwork.dispatch(args)
         else:
             casework.dispatch(sys.modules[__name__], args)
     except (OSError, ValueError, sqlite3.Error, KeyError, TypeError) as exc:

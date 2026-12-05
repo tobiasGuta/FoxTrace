@@ -29,3 +29,6 @@ cache-report*.json
 
 pages-fixture*/
 pages-report*.json
+
+wal-fixture*/
+wal-report*.json

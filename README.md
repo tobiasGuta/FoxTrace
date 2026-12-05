@@ -1,6 +1,6 @@
 # FoxTrace
 
-Firefox-only digital forensics research workbench. **v0.8.0 research preview — not qualified for operational evidence collection or court use.**
+Firefox-only digital forensics research workbench. **v0.9.0 research preview — not qualified for operational evidence collection or court use.**
 
 ## Current implementation
 
@@ -19,6 +19,16 @@ Requires Python 3.11+ on the analysis workstation, or a separately built portabl
     python3 -m unittest discover -s tests -v
 
 Output must be a new directory under an existing parent outside the evidence profile. Never point output at the investigated disk. Failed cases retain an INCOMPLETE marker; do not use them as complete reports. The operator must ensure acquisition consistency and authorization. No live copying of a running browser is qualified.
+
+## SQLite WAL structural examination (Phase 05B)
+
+Single-file, metadata-only examiner for previously acquired SQLite WAL format 3007000. Validates header checksum, both checksum byte orders, page size, frame salts and cumulative checksums. Stops at the first invalid frame or incomplete tail; does not infer corruption versus old/reused WAL bytes. Separates commit-bounded frames from valid uncommitted tails and tracks superseded committed WAL references and commit-size truncations. No row decoding, raw page export, replay, checkpoint, main-file matching or database reconstruction. The examiner never opens source evidence through SQLite. Limits: 20 MiB, 16,384 complete frames. Report verification reproduces metadata, not evidence authenticity. Reports are separate from the case journal.
+
+    python3 foxtrace.py wal-fixture --output wal-fixture-001
+    python3 foxtrace.py wal-examine --file wal-fixture-001/training.sqlite-wal --output wal-report-001.json --authorized
+    python3 foxtrace.py wal-verify --file wal-fixture-001/training.sqlite-wal --output wal-report-001.json --authorized
+
+Fixture uses SQLite itself with automatic checkpointing disabled, a checkpointed synthetic baseline and three explicitly committed transactions. Compare transaction count and page size to GROUND-TRUTH.json. Handcrafted tests cover alternate checksum endianness, incomplete transactions, supersession, truncation, stale salts and checksum failures. Reference: [SQLite WAL format and checksum](https://www.sqlite.org/fileformat2.html#the_write_ahead_log).
 
 ## SQLite physical structure (Phase 05A)
 
