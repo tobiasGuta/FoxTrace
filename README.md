@@ -1,6 +1,13 @@
 # FoxTrace
 
-Firefox-only digital forensics research workbench. **v0.9.0 research preview — not qualified for operational evidence collection or court use.**
+Firefox-only digital forensics research workbench. **v0.10.0 research preview — not qualified for operational evidence collection or court use.**
+
+## Two-component architecture (Phase 06A)
+
+- **FoxTrace Collector** (`collector.py`, portable `foxtrace-collector`): packages a specifically selected, previously acquired quiescent Places group without opening SQLite or loading forensic analysis modules. Only the main file and present WAL/SHM are included; other artifacts are not selected. No automatic discovery, live capture or GUI.
+- **FoxTrace Workbench CLI** (`foxtrace.py`, portable `foxtrace`): all existing offline analysis commands plus `package-verify`. GUI and integrated package import/custody remain future work. Use on a trusted workstation only.
+
+Both components have separate Linux and Windows release archives. The collector is not a qualified live acquisition utility. See [collector instructions and package contract](docs/COLLECTOR.md).
 
 ## Current implementation
 
@@ -8,7 +15,7 @@ Offline analysis of an explicitly selected, consistently acquired Firefox profil
 
 ## Downloads
 
-See [GitHub Releases](https://github.com/tobiasGuta/FoxTrace/releases) for versioned Windows and Linux x86-64 research previews, when published. Extract the full archive and verify its SHA-256 against a trusted reference. Releases are unsigned research builds; physical media and operational forensic use remain unqualified. GitHub Actions builds on both OSes, runs tests and uploads artifacts; a separate gated publishing job publishes only after both builds pass.
+See [GitHub Releases](https://github.com/tobiasGuta/FoxTrace/releases) for versioned Windows and Linux x86-64 research previews, when published. Choose the collector archive only for packaging acquired evidence, or the workbench archive for offline examination. Extract the full archive and verify its SHA-256 against a trusted reference. Releases are unsigned research builds; physical media and operational forensic use remain unqualified. GitHub Actions builds on both OSes, runs tests and uploads artifacts; a separate gated publishing job publishes only after both builds pass.
 
 ## Run
 

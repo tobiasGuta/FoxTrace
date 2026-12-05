@@ -27,3 +27,5 @@ Cache2 research: explicitly select a previously acquired unencrypted v3/v4 entry
 SQLite page research: pages-examine accepts an explicitly selected standalone acquired main file without sidecars, with a separate report path and --authorized. Do not remove sidecars to force acceptance. No row recovery, raw payload output or full B-tree validation. Use synthetic fixtures and retain evidence independently.
 
 WAL research: use wal-examine only on explicitly selected acquired WAL files on a trusted workstation. Preserve the main database and all sidecars independently. This tool examines WAL structural metadata only and does not verify database pairing, replay frames or recover row contents. A stopped valid prefix is not proof of corruption.
+
+Phase 06A: the analysis executable is the workstation CLI, not a field collector. The separately packaged FoxTrace Collector is a research preview for previously acquired Places files only. See COLLECTOR.md in the collector bundle or docs/COLLECTOR.md in source. Neither component is qualified for live collection.

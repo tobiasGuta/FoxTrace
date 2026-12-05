@@ -81,9 +81,10 @@ jobs:
           version = os.environ['FOXTRACE_VERSION']
           files = {p.name for p in pathlib.Path('.').iterdir() if p.is_file()}
           archives = [p for p in files if p.endswith(('.zip', '.tar.gz'))]
-          assert len(files) == 4 and len(archives) == 2, files
-          assert any(p.startswith(f'foxtrace-{version}-linux-') and p.endswith('.tar.gz') for p in archives), files
-          assert any(p.startswith(f'foxtrace-{version}-windows-') and p.endswith('.zip') for p in archives), files
+          expected = {f'foxtrace-{role}-{version}-{platform}.{ext}'
+                      for role in ('collector','workbench')
+                      for platform,ext in (('linux-x86_64','tar.gz'),('windows-amd64','zip'))}
+          assert set(archives) == expected and files == expected | {x+'.sha256' for x in expected}, files
           for name in archives:
               checksum = pathlib.Path(name + '.sha256').read_text().split()
               assert len(checksum) == 2 and checksum[1] == name
@@ -105,7 +106,7 @@ jobs:
             echo "Tag already exists; refusing to reuse it."
             exit 1
           fi
-          gh release create "$tag" release-assets/* --target "$GITHUB_SHA" --title "FoxTrace $tag — Research Preview" --draft --prerelease --notes "Portable Linux and Windows builds with synthetic regression and relocation smoke tests. Staged evidence preservation, examination and integrity verification; see source README for capabilities. Unsigned research preview: not qualified for live acquisition, court use, or physical USB operation. Extract the full bundle and verify the SHA-256 checksums. Source commit: $GITHUB_SHA. Build run: https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID."
+          gh release create "$tag" release-assets/* --target "$GITHUB_SHA" --title "FoxTrace $tag — Research Preview" --draft --prerelease --notes "Portable Linux and Windows builds with synthetic regression and relocation smoke tests. Separate acquisition-only collector and workstation CLI bundles; synthetic package handoff and analysis tests. GUI not included. Unsigned research preview: not qualified for live acquisition, court use, or physical USB operation. Extract the full bundle and verify the SHA-256 checksums. Source commit: $GITHUB_SHA. Build run: https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID."
           test "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
           gh release edit "$tag" --draft=false --prerelease
           test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"

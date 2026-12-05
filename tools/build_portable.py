@@ -165,6 +165,58 @@ def smoke(bundle):
         print("PASS: relocated bundle, authorization, output isolation, extraction, integrity, no-overwrite and tamper detection")
 
 
+def collector_smoke(collector_bundle, workbench_bundle):
+    with tempfile.TemporaryDirectory(prefix="foxtrace-handoff-") as temp:
+        root = Path(temp)
+        usb = root / "simulated USB"
+        usb.mkdir()
+        collector_copy = usb / "collector"
+        shutil.copytree(collector_bundle, collector_copy, symlinks=True)
+        source = root / "acquired profile"
+        source.mkdir()
+        with closing(sqlite3.connect(source / "places.sqlite")) as conn, conn:
+            conn.executescript("""
+                CREATE TABLE moz_places(id INTEGER PRIMARY KEY,url TEXT,title TEXT);
+                CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY,place_id INTEGER,visit_date INTEGER,visit_type INTEGER,from_visit INTEGER);
+                CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY,fk INTEGER,dateAdded INTEGER,title TEXT,type INTEGER);
+                INSERT INTO moz_places VALUES(1,'https://example.test/','Handoff');
+                INSERT INTO moz_historyvisits VALUES(1,1,1000000,1,0);
+            """)
+        suffix = ".exe" if os.name == "nt" else ""
+        collector = collector_copy / ("foxtrace-collector" + suffix)
+        workbench = workbench_bundle / ("foxtrace" + suffix)
+        package = usb / "package"
+        args = ("pack","--profile",source,"--output",package,"--operator","LAB","--source-id","S1","--acquisition-ref","A1")
+        def call(exe,*args,ok=True):
+            r = subprocess.run([str(exe),*map(str,args)],cwd=root,capture_output=True,text=True,timeout=60)
+            if (r.returncode==0)!=ok:
+                raise RuntimeError(f"Unexpected handoff exit: {r.stdout} {r.stderr}")
+            return r.stdout
+        before = inventory(source)
+        collector_before = inventory(collector_copy)
+        if call(collector,"--version").strip() != VERSION:
+            raise RuntimeError("Collector version mismatch")
+        call(collector,"analyze","--help",ok=False)
+        call(collector,*args,ok=False)
+        if package.exists():
+            raise RuntimeError("Unauthorized package created")
+        packed = json.loads(call(collector,*args,"--authorized"))
+        anchor = packed["manifest_sha256"]
+        transferred = root / "transferred"
+        shutil.copytree(package,transferred)
+        verified = json.loads(call(workbench,"package-verify","--package",transferred,
+                          "--expected-manifest-sha256",anchor,"--authorized"))
+        if not verified["external_manifest_digest_matched"]:
+            raise RuntimeError("Handoff verification failed")
+        case = root / "analysis-case"
+        call(workbench,"analyze","--profile",transferred/"artifacts","--output",case,"--authorized")
+        if json.loads((case/"manifest.json").read_text())["event_count"] != 1:
+            raise RuntimeError("Handoff analysis failed")
+        if inventory(source)!=before or inventory(collector_copy)!=collector_before or inventory(package)!=inventory(transferred):
+            raise RuntimeError("Unexpected source, package or collector changes")
+        print("PASS: separate portable collector and workstation evidence handoff")
+
+
 def main():
     if sys.platform not in ("linux", "win32"):
         raise SystemExit("Build candidate supports Linux and Windows only")
@@ -174,19 +226,26 @@ def main():
     bundle = ROOT / "dist" / "foxtrace"
     shutil.copyfile(ROOT / "docs" / "FIELD-USE.md", bundle / "FIELD-USE.md")
     smoke(bundle)
-    checksums = bundle / "SHA256SUMS"
-    checksums.write_text("".join(f"{digest}  {name}\n"
-                                for name, digest in inventory(bundle).items()), encoding="utf-8")
+    subprocess.run([sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm",
+                    "--onedir", "--noupx", "--name", "foxtrace-collector", "collector.py"],
+                   cwd=ROOT, check=True)
+    collector_bundle = ROOT / "dist" / "foxtrace-collector"
+    shutil.copyfile(ROOT / "docs" / "COLLECTOR.md", collector_bundle / "COLLECTOR.md")
+    collector_smoke(collector_bundle, bundle)
+    for candidate in (bundle, collector_bundle):
+        checksums = candidate / "SHA256SUMS"
+        checksums.write_text("".join(f"{digest}  {name}\n"
+                                     for name, digest in inventory(candidate).items()), encoding="utf-8")
     platform = "windows" if os.name == "nt" else "linux"
     import platform as platform_module
     arch = platform_module.machine().lower()
-    archive = shutil.make_archive(str(ROOT / "dist" / f"foxtrace-{VERSION}-{platform}-{arch}"),
-                                  "zip" if os.name == "nt" else "gztar",
-                                  root_dir=bundle.parent, base_dir=bundle.name)
-    archive = Path(archive)
-    archive.with_name(archive.name + ".sha256").write_text(
-        f"{hash_file(archive)}  {archive.name}\n", encoding="utf-8")
-    print("Candidate archive:", archive)
+    for role, candidate in (("workbench",bundle),("collector",collector_bundle)):
+        archive = Path(shutil.make_archive(str(ROOT / "dist" / f"foxtrace-{role}-{VERSION}-{platform}-{arch}"),
+                                           "zip" if os.name == "nt" else "gztar",
+                                           root_dir=candidate.parent, base_dir=candidate.name))
+        archive.with_name(archive.name + ".sha256").write_text(
+            f"{hash_file(archive)}  {archive.name}\n", encoding="utf-8")
+        print("Candidate archive:", archive)
 
 
 if __name__ == "__main__":

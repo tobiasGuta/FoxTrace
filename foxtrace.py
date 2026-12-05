@@ -18,8 +18,9 @@ import addonwork
 import cachework
 import pagework
 import walwork
+import evidence_package
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 NAMES = ("places.sqlite", "places.sqlite-wal", "places.sqlite-shm")
 MAX_BYTES = 512 * 1024 * 1024
 MAX_EVENTS = 250_000
@@ -258,6 +259,10 @@ def main(argv=None):
     cachework.add_commands(sub)
     pagework.add_commands(sub)
     walwork.add_commands(sub)
+    package = sub.add_parser('package-verify', help='Verify a collector evidence package')
+    package.add_argument('--package', required=True)
+    package.add_argument('--expected-manifest-sha256')
+    package.add_argument('--authorized', action='store_true', required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "analyze":
@@ -279,6 +284,8 @@ def main(argv=None):
             pagework.dispatch(args)
         elif args.command.startswith('wal-'):
             walwork.dispatch(args)
+        elif args.command == 'package-verify':
+            print(json.dumps(evidence_package.verify(args.package, args.expected_manifest_sha256), sort_keys=True))
         else:
             casework.dispatch(sys.modules[__name__], args)
     except (OSError, ValueError, sqlite3.Error, KeyError, TypeError) as exc:
