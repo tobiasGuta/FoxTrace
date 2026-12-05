@@ -100,6 +100,18 @@ def smoke(bundle):
         run("examine", "--case", staged, "--authorized")
         if json.loads(run("verify", "--case", staged))["event_count"] != 2:
             raise RuntimeError("Incorrect staged examination")
+        session_fixture = root / "session fixture"
+        run("session-fixture", "--output", session_fixture)
+        session_file = session_fixture / "sessionstore.jsonlz4"
+        session_report = cases / "session-report.json"
+        run("session-examine", "--file", session_file, "--output", session_report, ok=False)
+        if session_report.exists():
+            raise RuntimeError("Unauthorized session report created")
+        result = json.loads(run("session-examine", "--file", session_file,
+                                "--output", session_report, "--authorized"))
+        if result["entry_count"] != 3:
+            raise RuntimeError("Wrong session entry count")
+        run("session-verify", "--file", session_file, "--output", session_report, "--authorized")
         print("PASS: relocated bundle, authorization, output isolation, extraction, integrity, no-overwrite and tamper detection")
 
 

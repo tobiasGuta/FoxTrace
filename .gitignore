@@ -12,3 +12,8 @@ case-*/
 
 lab-fixture*/
 GROUND-TRUTH.json
+
+session-fixture*/
+session-report*.json
+*.jsonlz4
+*.baklz4

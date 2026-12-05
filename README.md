@@ -1,6 +1,6 @@
 # FoxTrace
 
-Firefox-only digital forensics research workbench. **v0.4.0 research preview — not qualified for operational evidence collection or court use.**
+Firefox-only digital forensics research workbench. **v0.5.0 research preview — not qualified for operational evidence collection or court use.**
 
 ## Current implementation
 
@@ -19,6 +19,18 @@ Requires Python 3.11+ on the analysis workstation, or a separately built portabl
     python3 -m unittest discover -s tests -v
 
 Output must be a new directory under an existing parent outside the evidence profile. Never point output at the investigated disk. Failed cases retain an INCOMPLETE marker; do not use them as complete reports. The operator must ensure acquisition consistency and authorization. No live copying of a running browser is qualified.
+
+## Firefox session research (Phase 04A)
+
+A separate read-only session examiner accepts one explicitly selected, previously acquired Mozilla JSONLZ4 file. No automatic discovery, live browser access or raw session exports. It validates the eight-byte mozLz40 magic, little-endian output size and raw LZ4 block; input is limited to 20 MiB and decoded data to 16 MiB. Reports describe top-level open windows, tabs, selected entries and origin-only navigation observations, with JSON pointers and a SHA-256 source digest. Paths, query strings, fragments, userinfo, titles, cookies, form data and storage are not exported. Non-HTTP(S) origins are omitted. Closed tabs/windows, nested frames and complete navigation timelines are out of scope. Source files may contain private data; retain and protect them independently. Session reports are separate from staged Places cases and their custody journals.
+
+On a trusted analysis workstation, run a synthetic exercise with a new fixture directory and separate report file:
+
+    python3 foxtrace.py session-fixture --output session-fixture-001
+    python3 foxtrace.py session-examine --file session-fixture-001/sessionstore.jsonlz4 --output session-report-001.json --authorized
+    python3 foxtrace.py session-verify --file session-fixture-001/sessionstore.jsonlz4 --output session-report-001.json --authorized
+
+Verification reproduces the report against supplied evidence, not proof of authenticity. A session entry is a snapshot observation, not a verified visit or exact event time. The fixture is synthetic and uses literal-only LZ4 encoding; match decoding has dedicated handcrafted tests. This decoder is not independently fuzzed or qualified against actual Firefox profiles. References: [Mozilla Session Restore](https://firefox-source-docs.mozilla.org/browser/components/sessionstore/docs/index.html), [SessionStore API](https://firefox-source-docs.mozilla.org/browser/components/sessionstore/docs/api.html), [LZ4 block format](https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md).
 
 ## Staged case workflow (Phase 03B)
 
@@ -69,7 +81,7 @@ Recommended field workflow: obtain authorization; document system state; acquire
 
 ## Evidence boundaries
 
-- Only Places logical committed records; no cookie values, login secrets, session tokens, deleted-record recovery, cache or session decoding yet.
+- Only Places logical committed records; no cookie values, login secrets, session tokens, deleted-record recovery, cache analysis or full session decoding in staged cases. A separate origin-only session examiner is available.
 - Firefox versions and schemas require real-profile validation. Unknown/missing tables or query errors fail rather than silently omit a report. Not every schema variation is detected.
 - Stable before/after hashes are not proof of atomic capture. Hashes verify consistency, not authenticity. Sign/store manifests independently and keep an external chain-of-custody record.
 - URLs, titles and raw Places databases can contain private information. Protect case files, never commit them or publish reports without review.
