@@ -128,6 +128,20 @@ def smoke(bundle):
             if result[count[0]] != count[1]:
                 raise RuntimeError("Incorrect metadata count")
             run(prefix + "-verify", *args, "--authorized")
+        cache_fixture = root / "cache fixture"
+        run("cache-fixture", "--output", cache_fixture)
+        for version in (3, 4):
+            cache_file = cache_fixture / f"entry-v{version}.cache"
+            cache_report = cases / f"cache-report-v{version}.json"
+            args = ("--file", cache_file, "--output", cache_report)
+            run("cache-examine", *args, ok=False)
+            if cache_report.exists():
+                raise RuntimeError("Unauthorized cache output")
+            run("cache-examine", *args, "--authorized")
+            result = json.loads(cache_report.read_text())
+            if result["cache_version"] != version or not result["metadata_checksum_verified"] or result["data_size"] != 14:
+                raise RuntimeError("Incorrect cache metadata")
+            run("cache-verify", *args, "--authorized")
         print("PASS: relocated bundle, authorization, output isolation, extraction, integrity, no-overwrite and tamper detection")
 
 

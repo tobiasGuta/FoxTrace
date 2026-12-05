@@ -1,6 +1,6 @@
 # FoxTrace
 
-Firefox-only digital forensics research workbench. **v0.6.0 research preview — not qualified for operational evidence collection or court use.**
+Firefox-only digital forensics research workbench. **v0.7.0 research preview — not qualified for operational evidence collection or court use.**
 
 ## Current implementation
 
@@ -19,6 +19,16 @@ Requires Python 3.11+ on the analysis workstation, or a separately built portabl
     python3 -m unittest discover -s tests -v
 
 Output must be a new directory under an existing parent outside the evidence profile. Never point output at the investigated disk. Failed cases retain an INCOMPLETE marker; do not use them as complete reports. The operator must ensure acquisition consistency and authorization. No live copying of a running browser is qualified.
+
+## HTTP Cache2 metadata (Phase 04C)
+
+A separate, read-only single-file examiner for previously acquired unencrypted Cache2 entries, versions 3 and 4. It reads the big-endian footer, computes the 256 KiB chunk count and header position, bounds the metadata and key lengths, checks NUL-delimited elements and verifies Mozilla's noncryptographic lookup2 metadata checksum. It reports source SHA-256, key SHA-1, optional filename consistency, raw fields, UTC timestamps and the origin only for unscoped keys. It does not export bodies, raw keys, HTTP headers, or scoped context data. Chunk hash validation, cache index analysis, encrypted entries, older versions and real Firefox profiles are not qualified. Input is limited to 20 MiB, metadata to 1 MiB. No live acquisition or automatic discovery; this report is separate from the staged custody journal.
+
+    python3 foxtrace.py cache-fixture --output cache-fixture-001
+    python3 foxtrace.py cache-examine --file cache-fixture-001/entry-v3.cache --output cache-report-v3.json --authorized
+    python3 foxtrace.py cache-verify --file cache-fixture-001/entry-v3.cache --output cache-report-v3.json --authorized
+
+Repeat with entry-v4.cache and a separate output. Synthetic fixtures contain 14 data bytes and one chunk hash. Metadata checksums do not validate resource bytes; SHA-256 compares the whole source with a separately trusted digest. Source: [Mozilla cache documentation](https://firefox-source-docs.mozilla.org/networking/cache2/doc.html), [metadata implementation](https://searchfox.org/firefox-main/source/netwerk/cache2/CacheFileMetadata.cpp), [header](https://searchfox.org/firefox-main/source/netwerk/cache2/CacheFileMetadata.h), [hash implementation](https://searchfox.org/firefox-main/source/netwerk/cache2/CacheHashUtils.cpp), [Jenkins lookup2](https://burtleburtle.net/bob/hash/evahash.html).
 
 ## Download and extension metadata (Phase 04B)
 

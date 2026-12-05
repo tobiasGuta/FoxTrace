@@ -22,3 +22,7 @@ metadata-fixture*/
 download-report*.json
 extension-report*.json
 extensions.json
+
+cache-fixture*/
+cache-report*.json
+*.cache
