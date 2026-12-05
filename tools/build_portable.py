@@ -112,6 +112,22 @@ def smoke(bundle):
         if result["entry_count"] != 3:
             raise RuntimeError("Wrong session entry count")
         run("session-verify", "--file", session_file, "--output", session_report, "--authorized")
+        metadata_fixture = root / "metadata fixture"
+        metadata_case = cases / "case-003"
+        run("metadata-fixture", "--output", metadata_fixture)
+        run("preserve", "--profile", metadata_fixture / "profile", "--output", metadata_case,
+            "--authorized", "--operator", "LAB", "--source-id", "S2", "--acquisition-ref", "A2")
+        download_report = cases / "download-report.json"
+        extension_report = cases / "extension-report.json"
+        for prefix, flag, source, report, count in (
+            ("download", "--case", metadata_case, download_report, ("visit_count", 2)),
+            ("extension", "--file", metadata_fixture / "extensions.json", extension_report, ("addon_count", 1))):
+            args = (flag, source, "--output", report)
+            run(prefix + "-examine", *args, ok=False)
+            result = json.loads(run(prefix + "-examine", *args, "--authorized"))
+            if result[count[0]] != count[1]:
+                raise RuntimeError("Incorrect metadata count")
+            run(prefix + "-verify", *args, "--authorized")
         print("PASS: relocated bundle, authorization, output isolation, extraction, integrity, no-overwrite and tamper detection")
 
 

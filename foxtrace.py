@@ -14,8 +14,9 @@ import sys
 import tempfile
 import casework
 import sessionwork
+import addonwork
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 NAMES = ("places.sqlite", "places.sqlite-wal", "places.sqlite-shm")
 MAX_BYTES = 512 * 1024 * 1024
 MAX_EVENTS = 250_000
@@ -250,6 +251,7 @@ def main(argv=None):
     check.add_argument("--case", required=True)
     casework.add_commands(sub)
     sessionwork.add_commands(sub)
+    addonwork.add_commands(sub)
     args = parser.parse_args(argv)
     try:
         if args.command == "analyze":
@@ -263,6 +265,8 @@ def main(argv=None):
             print("Evidence and report hashes match the manifest (not authenticated).")
         elif args.command.startswith('session-'):
             sessionwork.dispatch(args)
+        elif args.command.startswith(('download-', 'extension-', 'metadata-')):
+            addonwork.dispatch(sys.modules[__name__], args)
         else:
             casework.dispatch(sys.modules[__name__], args)
     except (OSError, ValueError, sqlite3.Error, KeyError, TypeError) as exc:

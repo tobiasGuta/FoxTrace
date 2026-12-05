@@ -17,3 +17,8 @@ session-fixture*/
 session-report*.json
 *.jsonlz4
 *.baklz4
+
+metadata-fixture*/
+download-report*.json
+extension-report*.json
+extensions.json

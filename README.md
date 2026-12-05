@@ -1,6 +1,6 @@
 # FoxTrace
 
-Firefox-only digital forensics research workbench. **v0.5.0 research preview — not qualified for operational evidence collection or court use.**
+Firefox-only digital forensics research workbench. **v0.6.0 research preview — not qualified for operational evidence collection or court use.**
 
 ## Current implementation
 
@@ -19,6 +19,23 @@ Requires Python 3.11+ on the analysis workstation, or a separately built portabl
     python3 -m unittest discover -s tests -v
 
 Output must be a new directory under an existing parent outside the evidence profile. Never point output at the investigated disk. Failed cases retain an INCOMPLETE marker; do not use them as complete reports. The operator must ensure acquisition consistency and authorization. No live copying of a running browser is qualified.
+
+## Download and extension metadata (Phase 04B)
+
+Download observations are extracted from verified staged Places cases. Transition type 7 visits and URL-level download annotations are reported separately; repeated downloads can share one place ID. Metadata state, endTime (milliseconds), size and deleted flag are interpreted conservatively, with unknown/malformed values distinguished. Local destination paths are not exported. Completion metadata does not prove the file remains present or was executed. Legacy schemas and live acquisition are out of scope.
+
+The independent extensions.json examiner reports add-on identifiers, versions, recorded state, timestamps and selected permission categories/counts. Required, optional and requested permission metadata are separate; these are not verified runtime grants. Host patterns are summarized, and paths, source URLs and storage are excluded. No signature validation or maliciousness verdict is attempted. Both reports are separate from the case journal and can be reproduced against supplied evidence. Use trusted analysis workspaces; download examination uses a disposable working directory beside the staged case on investigator-controlled storage.
+
+Synthetic exercise (new paths only):
+
+    python3 foxtrace.py metadata-fixture --output metadata-fixture-001
+    python3 foxtrace.py preserve --profile metadata-fixture-001/profile --output case-metadata-001 --authorized --operator LAB --source-id S2 --acquisition-ref A2
+    python3 foxtrace.py download-examine --case case-metadata-001 --output download-report-001.json --authorized
+    python3 foxtrace.py download-verify --case case-metadata-001 --output download-report-001.json --authorized
+    python3 foxtrace.py extension-examine --file metadata-fixture-001/extensions.json --output extension-report-001.json --authorized
+    python3 foxtrace.py extension-verify --file metadata-fixture-001/extensions.json --output extension-report-001.json --authorized
+
+Expected: 2 download visits, 2 URL-level annotations, 1 add-on. Sources: [Mozilla Places transition enum](https://searchfox.org/firefox-main/source/toolkit/components/places/nsINavHistoryService.idl), [Mozilla download history design](https://bugzilla.mozilla.org/show_bug.cgi?id=1381411), [Mozilla XPIDatabase](https://searchfox.org/firefox-main/source/toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs). Actual Firefox-generated profiles remain unqualified.
 
 ## Firefox session research (Phase 04A)
 
